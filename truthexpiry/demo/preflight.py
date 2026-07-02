@@ -52,19 +52,23 @@ _DEMO_RECORD_ASSERTIONS: dict[str, dict[str, str]] = {
     },
 }
 
-_LIVE_ENV_NAMES = (
+_LIVE_ENV_NAMES_BASE = (
     "SLACK_BOT_TOKEN",
     "SLACK_APP_TOKEN",
-    "TRUTH_EXPIRY_LIFECYCLE_MCP_URL",
-    "TRUTH_EXPIRY_LIFECYCLE_MCP_AUTH_TOKEN",
     "TRUTH_EXPIRY_CLAIM_EXTRACTOR",
     "OPENAI_API_KEY",
 )
-_BACKUP_A_ENV_NAMES = (
-    "SLACK_BOT_TOKEN",
-    "SLACK_APP_TOKEN",
+_LIVE_MCP_ENV_NAMES = (
     "TRUTH_EXPIRY_LIFECYCLE_MCP_URL",
     "TRUTH_EXPIRY_LIFECYCLE_MCP_AUTH_TOKEN",
+)
+_LIVE_GITHUB_ENV_NAMES = (
+    "TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO",
+    "TRUTH_EXPIRY_GITHUB_TOKEN",
+)
+_BACKUP_A_ENV_NAMES_BASE = (
+    "SLACK_BOT_TOKEN",
+    "SLACK_APP_TOKEN",
     "TRUTH_EXPIRY_CLAIM_EXTRACTOR",
 )
 
@@ -143,6 +147,24 @@ def _env_map(options: PreflightOptions) -> Mapping[str, str]:
     return os.environ if options.env is None else options.env
 
 
+def _lifecycle_source(env: Mapping[str, str]) -> str:
+    raw = env.get("TRUTH_EXPIRY_LIFECYCLE_SOURCE", "mcp").strip().lower()
+    return raw if raw in {"mcp", "github"} else "mcp"
+
+
+def _required_env_names(profile: str, env: Mapping[str, str]) -> tuple[str, ...]:
+    lifecycle_names = (
+        _LIVE_GITHUB_ENV_NAMES
+        if _lifecycle_source(env) == "github"
+        else _LIVE_MCP_ENV_NAMES
+    )
+    if profile == PROFILE_LIVE:
+        return _LIVE_ENV_NAMES_BASE + lifecycle_names
+    if profile == PROFILE_BACKUP_A:
+        return _BACKUP_A_ENV_NAMES_BASE + lifecycle_names
+    return ()
+
+
 def _is_present(env: Mapping[str, str], name: str) -> bool:
     value = env.get(name)
     return value is not None and bool(value.strip())
@@ -216,7 +238,7 @@ def _check_environment(profile: str, env: Mapping[str, str]) -> list[CheckResult
         )
         return checks
 
-    required_names = _LIVE_ENV_NAMES if profile == PROFILE_LIVE else _BACKUP_A_ENV_NAMES
+    required_names = _required_env_names(profile, env)
     missing = [name for name in required_names if not _is_present(env, name)]
     if missing:
         checks.append(
@@ -423,6 +445,25 @@ def _check_health(options: PreflightOptions) -> list[CheckResult]:
     mcp_health = _probe_endpoint(
         options=options, base=options.mcp_health_base, path="/healthz"
     )
+    if _lifecycle_source(_env_map(options)) == "github":
+        checks.append(
+            CheckResult(
+                name="mcp_healthz",
+                status=CheckStatus.SKIP,
+                category="health",
+                detail="lifecycle_source=github",
+            )
+        )
+        checks.append(
+            CheckResult(
+                name="mcp_readyz",
+                status=CheckStatus.SKIP,
+                category="health",
+                detail="lifecycle_source=github",
+            )
+        )
+        return checks
+
     checks.append(
         _health_check_result(
             service="mcp",

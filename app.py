@@ -70,7 +70,7 @@ def main() -> None:
 
     readiness = WorkerReadinessState()
     readiness.set_configuration("ok")
-    if settings.use_fakes:
+    if settings.use_fakes or settings.lifecycle_source == "github":
         readiness.set_lifecycle_mcp("skipped")
     else:
         readiness.set_lifecycle_mcp("not_ready")
@@ -94,7 +94,7 @@ def main() -> None:
     )
 
     mcp_monitor: McpReadinessMonitor | None = None
-    if not settings.use_fakes:
+    if not settings.use_fakes and settings.lifecycle_source == "mcp":
         mcp_url = settings.lifecycle_mcp_url
         if not mcp_url:
             print("TRUTH_EXPIRY_LIFECYCLE_MCP_URL is required", file=sys.stderr)

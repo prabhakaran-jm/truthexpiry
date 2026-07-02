@@ -323,6 +323,7 @@ def test_worker_stays_live_when_mcp_unavailable_on_startup(
     settings = MagicMock()
     settings.validate_runtime.return_value = None
     settings.use_fakes = False
+    settings.lifecycle_source = "mcp"
     settings.lifecycle_mcp_url = "http://127.0.0.1:8000/mcp"
     settings.lifecycle_mcp_health_url = None
     settings.lifecycle_mcp_health_port = 8001
@@ -386,6 +387,7 @@ def test_invalid_mcp_url_exits_before_socket_mode(monkeypatch: pytest.MonkeyPatc
     settings = MagicMock()
     settings.validate_runtime.return_value = None
     settings.use_fakes = False
+    settings.lifecycle_source = "mcp"
     settings.lifecycle_mcp_url = "not-a-valid-url"
     settings.lifecycle_mcp_health_url = None
     settings.lifecycle_mcp_health_port = 8001

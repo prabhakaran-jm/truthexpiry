@@ -16,10 +16,12 @@ from truthexpiry.config.common import (
 )
 
 ClaimExtractor = Literal["fake", "live"]
+LifecycleSource = Literal["mcp", "github"]
 LogFormat = Literal["text", "json"]
 
 _VALID_CLAIM_EXTRACTORS = frozenset({"fake", "live"})
 _VALID_LOG_FORMATS = frozenset({"text", "json"})
+_VALID_LIFECYCLE_SOURCES = frozenset({"mcp", "github"})
 
 
 @dataclass(frozen=True)
@@ -37,11 +39,15 @@ class SlackWorkerSettings:
     slack_api_url: str | None
     use_fakes: bool
     claim_extractor: ClaimExtractor
+    lifecycle_source: LifecycleSource
     openai_api_key: SecretValue | None
     lifecycle_mcp_url: str | None
     lifecycle_mcp_health_url: str | None
     lifecycle_mcp_health_port: int
     lifecycle_mcp_auth_token: SecretValue | None
+    github_lifecycle_repo: str | None
+    github_lifecycle_api_url: str | None
+    github_lifecycle_token: SecretValue | None
     log_level: str
     log_format: LogFormat
     health_host: str
@@ -65,6 +71,15 @@ class SlackWorkerSettings:
         claim_extractor: ClaimExtractor = (
             "fake" if extractor_raw is None else extractor_raw  # type: ignore[assignment]
         )
+        lifecycle_source_raw = parse_choice(
+            mapping,
+            "TRUTH_EXPIRY_LIFECYCLE_SOURCE",
+            choices=_VALID_LIFECYCLE_SOURCES,
+            default="mcp",
+        )
+        lifecycle_source: LifecycleSource = (
+            "mcp" if lifecycle_source_raw is None else lifecycle_source_raw  # type: ignore[assignment]
+        )
 
         log_format_raw = parse_choice(
             mapping,
@@ -86,6 +101,7 @@ class SlackWorkerSettings:
             slack_api_url=get_optional_non_blank(mapping, "SLACK_API_URL"),
             use_fakes=parse_bool(mapping, "TRUTH_EXPIRY_USE_FAKES", default=False),
             claim_extractor=claim_extractor,
+            lifecycle_source=lifecycle_source,
             openai_api_key=SecretValue.from_optional(
                 get_optional_non_blank(mapping, "OPENAI_API_KEY")
             ),
@@ -100,6 +116,15 @@ class SlackWorkerSettings:
             ),
             lifecycle_mcp_auth_token=SecretValue.from_optional(
                 get_optional_non_blank(mapping, "TRUTH_EXPIRY_LIFECYCLE_MCP_AUTH_TOKEN")
+            ),
+            github_lifecycle_repo=get_optional_non_blank(
+                mapping, "TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO"
+            ),
+            github_lifecycle_api_url=get_optional_non_blank(
+                mapping, "TRUTH_EXPIRY_GITHUB_LIFECYCLE_API_URL"
+            ),
+            github_lifecycle_token=SecretValue.from_optional(
+                get_optional_non_blank(mapping, "TRUTH_EXPIRY_GITHUB_TOKEN")
             ),
             log_level=get_optional_non_blank(mapping, "TRUTH_EXPIRY_LOG_LEVEL")
             or "INFO",
@@ -154,11 +179,19 @@ class SlackWorkerSettings:
         if use_fakes:
             return
         if not lifecycle_injected:
-            url = lifecycle_mcp_url or self.lifecycle_mcp_url
-            if url is None:
-                raise ConfigError("TRUTH_EXPIRY_LIFECYCLE_MCP_URL is required")
-            if self.lifecycle_mcp_auth_token is None:
-                raise ConfigError("TRUTH_EXPIRY_LIFECYCLE_MCP_AUTH_TOKEN is required")
+            if self.lifecycle_source == "mcp":
+                url = lifecycle_mcp_url or self.lifecycle_mcp_url
+                if url is None:
+                    raise ConfigError("TRUTH_EXPIRY_LIFECYCLE_MCP_URL is required")
+                if self.lifecycle_mcp_auth_token is None:
+                    raise ConfigError(
+                        "TRUTH_EXPIRY_LIFECYCLE_MCP_AUTH_TOKEN is required"
+                    )
+            elif self.lifecycle_source == "github":
+                if self.github_lifecycle_repo is None:
+                    raise ConfigError("TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO is required")
+                if self.github_lifecycle_token is None:
+                    raise ConfigError("TRUTH_EXPIRY_GITHUB_TOKEN is required")
         if not llm_injected and self.claim_extractor == "live":
             if self.openai_api_key is None:
                 raise ConfigError("OPENAI_API_KEY is required")
@@ -166,10 +199,16 @@ class SlackWorkerSettings:
     def _validate_live_pipeline_requirements(self) -> None:
         if self.use_fakes:
             return
-        if self.lifecycle_mcp_url is None:
-            raise ConfigError("TRUTH_EXPIRY_LIFECYCLE_MCP_URL is required")
-        if self.lifecycle_mcp_auth_token is None:
-            raise ConfigError("TRUTH_EXPIRY_LIFECYCLE_MCP_AUTH_TOKEN is required")
+        if self.lifecycle_source == "mcp":
+            if self.lifecycle_mcp_url is None:
+                raise ConfigError("TRUTH_EXPIRY_LIFECYCLE_MCP_URL is required")
+            if self.lifecycle_mcp_auth_token is None:
+                raise ConfigError("TRUTH_EXPIRY_LIFECYCLE_MCP_AUTH_TOKEN is required")
+        elif self.lifecycle_source == "github":
+            if self.github_lifecycle_repo is None:
+                raise ConfigError("TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO is required")
+            if self.github_lifecycle_token is None:
+                raise ConfigError("TRUTH_EXPIRY_GITHUB_TOKEN is required")
         if self.claim_extractor == "live" and self.openai_api_key is None:
             raise ConfigError("OPENAI_API_KEY is required")
 
@@ -178,6 +217,7 @@ class SlackWorkerSettings:
             "SlackWorkerSettings("
             f"use_fakes={self.use_fakes}, "
             f"claim_extractor={self.claim_extractor!r}, "
+            f"lifecycle_source={self.lifecycle_source!r}, "
             f"log_level={self.log_level!r}, "
             f"log_format={self.log_format!r}, "
             f"health_host={self.health_host!r}, "

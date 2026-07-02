@@ -3,6 +3,7 @@ from slack_sdk import WebClient
 
 from adapters.composition import LiveAdaptersUnavailableError, build_pipeline
 from adapters.fakes.lifecycle import FakeLifecycleEvidenceAdapter
+from adapters.github_lifecycle.adapter import GitHubLifecycleEvidenceAdapter
 from adapters.fakes.rts import FakeRtsPort
 from adapters.lifecycle_mcp.adapter import LifecycleMcpAdapter
 from adapters.slack_rts.adapter import SlackRtsAdapter
@@ -80,5 +81,43 @@ def test_build_pipeline_requires_slack_client_when_fakes_disabled(no_fake_env: N
         build_pipeline(
             use_fakes=False,
             lifecycle_mcp_url="http://127.0.0.1:8000/mcp",
+            settings=settings,
+        )
+
+
+def test_build_pipeline_uses_github_lifecycle_when_configured(
+    fixed_clock, no_fake_env: None
+):
+    settings = SlackWorkerSettings.from_env(
+        {
+            "SLACK_BOT_TOKEN": "xoxb-test",
+            "SLACK_APP_TOKEN": "xapp-test",
+            "TRUTH_EXPIRY_LIFECYCLE_SOURCE": "github",
+            "TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO": "owner/repo",
+            "TRUTH_EXPIRY_GITHUB_TOKEN": "ghp_test",
+        }
+    )
+    pipeline = build_pipeline(
+        clock=fixed_clock,
+        use_fakes=False,
+        slack_client=WebClient(token="xoxb-test"),
+        settings=settings,
+    )
+    assert isinstance(pipeline._lifecycle, GitHubLifecycleEvidenceAdapter)
+
+
+def test_build_pipeline_requires_github_token_when_source_github(no_fake_env: None):
+    settings = SlackWorkerSettings.from_env(
+        {
+            "SLACK_BOT_TOKEN": "xoxb-test",
+            "SLACK_APP_TOKEN": "xapp-test",
+            "TRUTH_EXPIRY_LIFECYCLE_SOURCE": "github",
+            "TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO": "owner/repo",
+        }
+    )
+    with pytest.raises(LiveAdaptersUnavailableError, match="TRUTH_EXPIRY_GITHUB_TOKEN"):
+        build_pipeline(
+            use_fakes=False,
+            slack_client=WebClient(token="xoxb-test"),
             settings=settings,
         )

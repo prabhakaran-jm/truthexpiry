@@ -158,6 +158,7 @@ def test_worker_defaults_parse_deterministically():
     settings = SlackWorkerSettings.from_env(_base_worker_env())
     assert settings.use_fakes is False
     assert settings.claim_extractor == "fake"
+    assert settings.lifecycle_source == "mcp"
     assert settings.log_level == "INFO"
     assert settings.log_format == "text"
     assert settings.health_host == "0.0.0.0"
@@ -221,6 +222,41 @@ def test_live_pipeline_requires_mcp_url():
     settings = SlackWorkerSettings.from_env(_base_worker_env())
     with pytest.raises(ConfigError, match="TRUTH_EXPIRY_LIFECYCLE_MCP_URL is required"):
         settings.validate_runtime()
+
+
+def test_github_source_requires_repo() -> None:
+    settings = SlackWorkerSettings.from_env(
+        _base_worker_env(
+            TRUTH_EXPIRY_LIFECYCLE_SOURCE="github",
+            TRUTH_EXPIRY_GITHUB_TOKEN="ghp-test",
+        )
+    )
+    with pytest.raises(
+        ConfigError, match="TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO is required"
+    ):
+        settings.validate_runtime()
+
+
+def test_github_source_requires_token() -> None:
+    settings = SlackWorkerSettings.from_env(
+        _base_worker_env(
+            TRUTH_EXPIRY_LIFECYCLE_SOURCE="github",
+            TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO="owner/repo",
+        )
+    )
+    with pytest.raises(ConfigError, match="TRUTH_EXPIRY_GITHUB_TOKEN is required"):
+        settings.validate_runtime()
+
+
+def test_github_source_does_not_require_mcp_settings() -> None:
+    settings = SlackWorkerSettings.from_env(
+        _base_worker_env(
+            TRUTH_EXPIRY_LIFECYCLE_SOURCE="github",
+            TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO="owner/repo",
+            TRUTH_EXPIRY_GITHUB_TOKEN="ghp-test",
+        )
+    )
+    settings.validate_runtime()
 
 
 def test_live_pipeline_requires_mcp_auth_token():

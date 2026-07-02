@@ -610,3 +610,37 @@ def test_cli_backup_b_runs():
         ]
     )
     assert code == EXIT_OK
+
+
+def _live_github_env(**overrides: str) -> dict[str, str]:
+    env = _live_env()
+    env.pop("TRUTH_EXPIRY_LIFECYCLE_MCP_URL", None)
+    env.pop("TRUTH_EXPIRY_LIFECYCLE_MCP_AUTH_TOKEN", None)
+    env["TRUTH_EXPIRY_LIFECYCLE_SOURCE"] = "github"
+    env["TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO"] = "owner/repo"
+    env["TRUTH_EXPIRY_GITHUB_TOKEN"] = "github_pat_test"
+    env.update(overrides)
+    return env
+
+
+def test_live_profile_github_source_does_not_require_mcp_env():
+    report = run_preflight(_options(PROFILE_LIVE, _live_github_env()))
+    assert report.exit_code == EXIT_OK
+
+
+def test_live_profile_github_source_requires_github_token():
+    env = _live_github_env()
+    del env["TRUTH_EXPIRY_GITHUB_TOKEN"]
+    report = run_preflight(_options(PROFILE_LIVE, env))
+    assert report.exit_code == EXIT_CONFIG
+
+
+def test_live_profile_github_source_skips_mcp_health_checks():
+    report = run_preflight(_options(PROFILE_LIVE, _live_github_env()))
+    mcp_checks = [
+        check
+        for check in report.checks
+        if check.category == "health" and check.name.startswith("mcp_")
+    ]
+    assert mcp_checks
+    assert all(check.status == CheckStatus.SKIP for check in mcp_checks)

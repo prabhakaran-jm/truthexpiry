@@ -144,6 +144,47 @@ For live-acceptance row 9 ([live-acceptance.md](live-acceptance.md)):
 
 ---
 
+<a id="github-lifecycle-evidence"></a>
+
+## GitHub lifecycle evidence (optional)
+
+Use GitHub Issues as the authoritative lifecycle source instead of the local MCP server.
+
+### Environment
+
+```bash
+TRUTH_EXPIRY_LIFECYCLE_SOURCE=github
+TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO=prabhakaran-jm/truthexpiry
+TRUTH_EXPIRY_GITHUB_TOKEN=github_pat_...
+```
+
+When `TRUTH_EXPIRY_LIFECYCLE_SOURCE=github`, the worker **does not** require MCP URL/auth or MCP health readiness.
+
+### Seed lifecycle issues
+
+Create hero demo issues from the canonical dataset:
+
+```bash
+# Preview
+python scripts/seed_github_lifecycle_issues.py --demo-core --dry-run
+
+# Create PROD-481/482/510/511 issues in your repo
+python scripts/seed_github_lifecycle_issues.py --demo-core
+```
+
+Each issue uses `te:*` labels such as `te:record:PROD-482`, `te:entity:report_export`, `te:scope:plan=starter`, `te:value:disabled`, and `te:effective:2026-05-12`. TruthExpiry reads labels only; it does not assign validity.
+
+### PAT permissions
+
+Fine-grained PAT on the target repo:
+
+- **Issues:** Read and write (write required to apply `te:*` labels during seeding)
+- **Metadata:** Read-only
+
+If labels cannot be applied (read-only token), TruthExpiry falls back to parsing the issue **title and body** fields. Seeded issues must include `Record ID`, `Value`, `State`, `Effective date`, and a title like `PROD-482 — report_export availability (plan=starter, region=global)`.
+
+---
+
 ## Startup order
 
 Run from repository root with secrets in `.env` (never display on screen).

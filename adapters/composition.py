@@ -3,6 +3,7 @@ from slack_sdk import WebClient
 from adapters.fakes.lifecycle import FakeLifecycleEvidenceAdapter
 from adapters.fakes.llm import FakeClaimExtractionPort
 from adapters.fakes.rts import FakeRtsPort
+from adapters.github_lifecycle.adapter import GitHubLifecycleEvidenceAdapter
 from adapters.lifecycle_mcp.adapter import LifecycleMcpAdapter
 from adapters.llm.adapter import PydanticAiClaimExtractionAdapter
 from adapters.slack_rts.adapter import SlackRtsAdapter
@@ -61,7 +62,12 @@ def build_pipeline(
     slack_client: WebClient | None = None,
     clock: ClockPort | None = None,
     rts: RtsPort | None = None,
-    lifecycle: FakeLifecycleEvidenceAdapter | LifecycleMcpAdapter | None = None,
+    lifecycle: (
+        FakeLifecycleEvidenceAdapter
+        | LifecycleMcpAdapter
+        | GitHubLifecycleEvidenceAdapter
+        | None
+    ) = None,
     llm: ClaimExtractionPort | None = None,
     lifecycle_mcp_url: str | None = None,
     settings: SlackWorkerSettings | None = None,
@@ -98,14 +104,6 @@ def build_pipeline(
             clock=clock or SystemClock(),
         )
 
-    mcp_url = lifecycle_mcp_url or resolved_settings.lifecycle_mcp_url
-    if not mcp_url:
-        raise LiveAdaptersUnavailableError(
-            "Milestone 2 requires TRUTH_EXPIRY_LIFECYCLE_MCP_URL when "
-            "TRUTH_EXPIRY_USE_FAKES is unset. Start the lifecycle MCP server "
-            "locally or set TRUTH_EXPIRY_USE_FAKES=1 for all-fake mode."
-        )
-
     if slack_client is None:
         raise LiveAdaptersUnavailableError(
             "Milestone 2 requires an injected Slack WebClient when "
@@ -113,20 +111,48 @@ def build_pipeline(
             "can provide app.client."
         )
 
-    auth_token = (
-        resolved_settings.lifecycle_mcp_auth_token.get_secret()
-        if resolved_settings.lifecycle_mcp_auth_token is not None
-        else None
-    )
+    lifecycle_adapter = lifecycle
+    if lifecycle_adapter is None:
+        if resolved_settings.lifecycle_source == "github":
+            if resolved_settings.github_lifecycle_repo is None:
+                raise LiveAdaptersUnavailableError(
+                    "TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO is required when "
+                    "TRUTH_EXPIRY_LIFECYCLE_SOURCE=github."
+                )
+            if resolved_settings.github_lifecycle_token is None:
+                raise LiveAdaptersUnavailableError(
+                    "TRUTH_EXPIRY_GITHUB_TOKEN is required when "
+                    "TRUTH_EXPIRY_LIFECYCLE_SOURCE=github."
+                )
+            lifecycle_adapter = GitHubLifecycleEvidenceAdapter(
+                repository=resolved_settings.github_lifecycle_repo,
+                auth_token=resolved_settings.github_lifecycle_token.get_secret(),
+                api_url=resolved_settings.github_lifecycle_api_url
+                or "https://api.github.com",
+                timeout_seconds=resolved_settings.mcp_client_timeout_seconds,
+            )
+        else:
+            mcp_url = lifecycle_mcp_url or resolved_settings.lifecycle_mcp_url
+            if not mcp_url:
+                raise LiveAdaptersUnavailableError(
+                    "Milestone 2 requires TRUTH_EXPIRY_LIFECYCLE_MCP_URL when "
+                    "TRUTH_EXPIRY_USE_FAKES is unset and "
+                    "TRUTH_EXPIRY_LIFECYCLE_SOURCE=mcp."
+                )
+            auth_token = (
+                resolved_settings.lifecycle_mcp_auth_token.get_secret()
+                if resolved_settings.lifecycle_mcp_auth_token is not None
+                else None
+            )
+            lifecycle_adapter = LifecycleMcpAdapter(
+                mcp_url,
+                auth_token=auth_token,
+                timeout_seconds=resolved_settings.mcp_client_timeout_seconds,
+            )
 
     return TruthExpiryPipeline(
         rts=rts or SlackRtsAdapter(slack_client),
-        lifecycle=lifecycle
-        or LifecycleMcpAdapter(
-            mcp_url,
-            auth_token=auth_token,
-            timeout_seconds=resolved_settings.mcp_client_timeout_seconds,
-        ),
+        lifecycle=lifecycle_adapter,
         llm=claim_extractor,
         clock=clock or SystemClock(),
     )
