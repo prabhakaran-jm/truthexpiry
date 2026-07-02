@@ -161,7 +161,7 @@ def _body_field(body: str, field: str) -> str | None:
     return None
 
 
-def _metadata_from_labels(labels: list[str]) -> dict[str, str] | None:
+def _metadata_from_labels(labels: list[str]) -> dict[str, object] | None:
     if not any(label.startswith("te:") for label in labels):
         return None
     record_id = _label_value(labels, _PREFIX_RECORD)
@@ -172,7 +172,7 @@ def _metadata_from_labels(labels: list[str]) -> dict[str, str] | None:
     effective_raw = _label_value(labels, _PREFIX_EFFECTIVE)
     if not all([record_id, entity, attribute, state_raw, value, effective_raw]):
         return None
-    metadata = {
+    metadata: dict[str, object] = {
         "record_id": record_id,
         "entity": entity,
         "attribute": attribute,
@@ -187,7 +187,9 @@ def _metadata_from_labels(labels: list[str]) -> dict[str, str] | None:
     return metadata
 
 
-def _metadata_from_body_and_title(issue: dict[str, object]) -> dict[str, str] | None:
+def _metadata_from_body_and_title(
+    issue: dict[str, object],
+) -> dict[str, object] | None:
     title = issue.get("title")
     body = issue.get("body")
     if not isinstance(title, str) or not isinstance(body, str):
@@ -207,7 +209,7 @@ def _metadata_from_body_and_title(issue: dict[str, object]) -> dict[str, str] | 
     if not all([record_id, entity, attribute, value, state_raw, effective_raw]):
         return None
 
-    metadata: dict[str, str] = {
+    metadata: dict[str, object] = {
         "record_id": record_id,
         "entity": entity,
         "attribute": attribute,
