@@ -57,7 +57,7 @@ lifecycle_mcp/        # Read-only Streamable HTTP MCP server + canonical JSON da
   data/lifecycle_records.json
 
 listeners/            # Thin Bolt boundary — delegate to TruthExpiryPipeline only
-agent/                # Deferred live LLM extraction (NotImplementedError in M0)
+agent/                # Pydantic AI extraction agent factory (used by adapters/llm in M3)
 
 app.py                # Socket Mode entrypoint; --check for structural config validation (M4)
 ```
