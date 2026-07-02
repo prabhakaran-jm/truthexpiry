@@ -60,7 +60,7 @@ No live deployment is claimed at the time of this document. `<FINAL_TAG>` (for e
 
 ## 3. One-sentence pitch
 
-TruthExpiry searches **public Slack evidence**, uses OpenAI to extract **zero or one structured claim**, checks it against **lifecycle records** via an authenticated MCP service, and **deterministically** tells users whether the claim is **current**, **superseded**, **conflicting**, or **unverified**.
+TruthExpiry searches **public Slack evidence**, uses OpenAI to extract **zero or one structured claim**, checks it against **lifecycle records** via MCP or **GitHub Issues** (same `LifecycleEvidencePort`), and **deterministically** tells users whether the claim is **current**, **superseded**, **conflicting**, or **unverified**.
 
 ---
 
@@ -74,15 +74,15 @@ TruthExpiry searches public Slack evidence, extracts one structured claim with O
 
 ### ~50 words (actual: **45**)
 
-TruthExpiry is a Slack agent that searches public workspace messages, uses OpenAI to extract zero or one structured claim, and validates it against bearer-authenticated lifecycle records. Deterministic code—not the model—assigns CURRENT, SUPERSEDED, CONFLICTING, or UNVERIFIED. Similarity is not validity; obsolete messages can still sound convincing.
+TruthExpiry is a Slack agent that searches public workspace messages, uses OpenAI to extract zero or one structured claim, and validates it against lifecycle records (MCP or GitHub Issues). Deterministic code—not the model—assigns CURRENT, SUPERSEDED, CONFLICTING, or UNVERIFIED. Similarity is not validity; obsolete messages can still sound convincing.
 
 ### ~100 words (actual: **91**)
 
-Teams ask questions in Slack where old decisions still sound relevant. TruthExpiry answers by searching public channel evidence with `assistant.search.context`, extracting zero or one structured claim through OpenAI, and validating it against lifecycle records through a bearer-authenticated MCP service. Deterministic grounding, schema checks, and a labeler assign CURRENT, SUPERSEDED, CONFLICTING, or UNVERIFIED. The model never decides validity. Users may invoke the app from a DM, but evidence search remains public-channel-only. No Slack message bodies are persisted across requests. One RTS call is made per invocation. Failures fail closed without inventing claims.
+Teams ask questions in Slack where old decisions still sound relevant. TruthExpiry answers by searching public channel evidence with `assistant.search.context`, extracting zero or one structured claim through OpenAI, and validating it against lifecycle records through MCP or **GitHub Issues** (`LifecycleEvidencePort`). Deterministic grounding, schema checks, and a labeler assign CURRENT, SUPERSEDED, CONFLICTING, or UNVERIFIED. The model never decides validity. Users may invoke the app from a DM, but evidence search remains public-channel-only. No Slack message bodies are persisted across requests. One RTS call is made per invocation. Failures fail closed without inventing claims.
 
 ### ~150 words (actual: **144**)
 
-TruthExpiry prevents Slack agents from repeating stale organizational memory. When a user mentions the app or sends a direct message, Socket Mode delivers the event, public Slack evidence is retrieved with one `assistant.search.context` call per request, and OpenAI extracts zero or one structured claim using opaque evidence IDs. Deterministic code grounds the claim against the query, validates the schema, fetches lifecycle evidence from an independently deployable MCP server, and assigns CURRENT, SUPERSEDED, CONFLICTING, or UNVERIFIED. Informational or ambiguous queries produce no invented claim. Similarity is not validity: a semantically similar message may already be superseded. The project enforces privacy boundaries—public evidence only, no message persistence, redacted secrets, bounded operational logs and metrics, and preflight checks that never print secret values. Live extraction uses a fixed OpenAI model with retries disabled. Bearer authentication protects the lifecycle MCP transport. Health endpoints expose bounded operational state only.
+TruthExpiry prevents Slack agents from repeating stale organizational memory. When a user mentions the app or sends a direct message, Socket Mode delivers the event, public Slack evidence is retrieved with one `assistant.search.context` call per request, and OpenAI extracts zero or one structured claim using opaque evidence IDs. Deterministic code grounds the claim against the query, validates the schema, fetches lifecycle evidence from MCP or GitHub Issues, and assigns CURRENT, SUPERSEDED, CONFLICTING, or UNVERIFIED. Informational or ambiguous queries produce no invented claim. Similarity is not validity: a semantically similar message may already be superseded. The project enforces privacy boundaries—public evidence only, no message persistence, redacted secrets, bounded operational logs and metrics, and preflight checks that never print secret values. Live extraction uses a fixed OpenAI model with retries disabled. Bearer authentication protects the MCP transport when used. Health endpoints expose bounded operational state only.
 
 ---
 
@@ -105,7 +105,7 @@ TruthExpiry is a Slack-native agent that connects **what people said in public c
 3. **`assistant.search.context`** searches **public Slack messages** (one RTS call per request).
 4. **OpenAI** (`openai:gpt-4.1-mini`) extracts **zero or one** structured claim using opaque evidence IDs.
 5. **Deterministic grounding and schema validation** reject unsupported, ungrounded, or ambiguous claims.
-6. The **lifecycle MCP** service returns read-only lifecycle records over **bearer-authenticated** transport.
+6. **Lifecycle evidence** returns read-only records via MCP (default) or **GitHub Issues** with `te:*` labels (opt-in).
 7. The **deterministic labeler** assigns **CURRENT**, **SUPERSEDED**, **CONFLICTING**, or **UNVERIFIED**.
 8. TruthExpiry replies in Slack with a concise result and evidence references.
 
@@ -119,7 +119,7 @@ OpenAI performs probabilistic structured extraction only: zero or one claim per 
 
 ### Demonstrated examples
 
-Synthetic lifecycle dataset scenarios confirmed in the repository:
+Synthetic lifecycle scenarios confirmed in the repository (MCP JSON or GitHub Issues with `te:*` labels):
 
 | Query theme | Expected result | Lifecycle proof |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ Judges can explore **seven claim families** in the sandbox. Block Kit responses 
 
 ### Operational design
 
-TruthExpiry runs as two independently deployable services: a **Slack Socket Mode worker** and a **lifecycle MCP HTTP server**. Each exposes `/healthz` (liveness) and `/readyz` (readiness). During a temporary MCP outage the worker stays live but unready; readiness recovers without restarting the worker. Graceful shutdown drains in-flight requests before exit. Structured logging and optional bounded metrics avoid leaking queries, evidence, or secrets. Production container images use multi-stage wheel installs and run as non-root user `truthexpiry` (UID 10001). Demo preflight tooling verifies readiness without printing credentials.
+TruthExpiry runs as a **Slack Socket Mode worker** plus an optional **lifecycle MCP HTTP server** (default evidence path). GitHub Issues mode (`TRUTH_EXPIRY_LIFECYCLE_SOURCE=github`) uses the same worker without MCP. Each HTTP service exposes `/healthz` (liveness) and `/readyz` (readiness). During a temporary MCP outage the worker stays live but unready; readiness recovers without restarting the worker. Graceful shutdown drains in-flight requests before exit. Structured logging and optional bounded metrics avoid leaking queries, evidence, or secrets. Production container images use multi-stage wheel installs and run as non-root user `truthexpiry` (UID 10001). Demo preflight tooling verifies readiness without printing credentials.
 
 ### Privacy and safety
 
@@ -163,7 +163,7 @@ TruthExpiry answers questions in Slack by searching public channel evidence, ext
 
 ### How we built it
 
-Python application built on **Slack Bolt** with **Socket Mode** event delivery. Public evidence comes from Slack **`assistant.search.context`**. Claim extraction uses **Pydantic AI** with **OpenAI** structured output. Lifecycle evidence is served by a read-only **MCP** server with bearer authentication. Deterministic **claim-schema**, **query grounding**, and **labeler** modules assign validity. **Docker** images and **GitHub Actions** support repeatable verification.
+Python application built on **Slack Bolt** with **Socket Mode** event delivery. Public evidence comes from Slack **`assistant.search.context`**. Claim extraction uses **Pydantic AI** with **OpenAI** structured output. Lifecycle evidence is served through **`LifecycleEvidencePort`**: a bearer-authenticated **MCP** server (default) or **GitHub Issues** with `te:*` labels (opt-in, no new dependencies). Deterministic **claim-schema**, **query grounding**, and **labeler** modules assign validity. **Docker** images and **GitHub Actions** support repeatable verification.
 
 ### Challenges we ran into
 
@@ -180,12 +180,13 @@ Python application built on **Slack Bolt** with **Socket Mode** event delivery. 
 - **Public-channel-only** Slack search with one RTS call per request.
 - Strict **zero-or-one** structured extraction with fail-closed grounding.
 - **Independently deployable**, bearer-authenticated lifecycle MCP service.
+- **GitHub Issues lifecycle adapter** — same port, live label edits flip verdicts without restart.
 - **MCP outage recovery** without worker restart.
 - **Block Kit** verdict layout with lifecycle timeline and Slack permalinks.
 - **Judge-ready sandbox** — seeded public evidence, seven claim families, suggested prompts.
-- Extensive **automated test suite** (511+ tests) and documented milestone reviews (see [technical-proof.md](technical-proof.md)).
+- Extensive **automated test suite** (537+ tests) and documented milestone reviews (see [technical-proof.md](technical-proof.md)).
 
-At the latest local freeze, the repository passed **511 automated tests** (1 skipped) and **11 integration tests** with `pytest -q` and `pytest -q tests/integration/`.
+At the latest local freeze, the repository passed **537 automated tests** and **11 integration tests** with `pytest -q` and `pytest -q tests/integration/`.
 
 ### What we learned
 
@@ -197,7 +198,7 @@ At the latest local freeze, the repository passed **511 automated tests** (1 ski
 
 ### What is next
 
-- Replace the synthetic lifecycle dataset with integrations to issue trackers, release systems, policy registries, or feature-flag sources.
+- **Jira, release systems, and policy registries** via the same `LifecycleEvidencePort` (GitHub Issues adapter proves the pattern today).
 - Pagination and broader RTS evidence handling.
 - Configurable schema catalogs beyond the demo catalog.
 - Administrative lifecycle-record management (out of scope today).
@@ -232,14 +233,14 @@ Organizational memory already lives in Slack. Users should not need to leave the
 
 ## 9. Architecture summary
 
-TruthExpiry separates **probabilistic extraction** (OpenAI proposes zero or one structured claim) from **deterministic validation** (grounding, schema checks, lifecycle MCP evidence, label assignment). Operational controls—health/readiness, bearer authentication, outage monitoring, privacy-safe logs—run alongside but do not decide validity.
+TruthExpiry separates **probabilistic extraction** (OpenAI proposes zero or one structured claim) from **deterministic validation** (grounding, schema checks, lifecycle evidence via MCP or GitHub Issues, label assignment). Operational controls—health/readiness, bearer authentication, outage monitoring, privacy-safe logs—run alongside but do not decide validity.
 
 **Compact flow:**
 
 ```text
 Slack user → app mention or DM → Socket Mode → assistant.search.context (public evidence)
 → OpenAI structured extraction → deterministic grounding and schema validation
-→ lifecycle MCP (bearer auth) → deterministic labeler → Slack response
+→ lifecycle evidence port (MCP bearer auth or GitHub Issues te:* labels) → deterministic labeler → Slack response
 ```
 
 - Full Mermaid source: [`../architecture/truthexpiry-architecture.mmd`](../architecture/truthexpiry-architecture.mmd)
@@ -261,7 +262,8 @@ No exported architecture image is committed yet; see [`../assets/README.md`](../
 | Slack Real-Time Search | `assistant.search.context` adapter |
 | Pydantic AI | Structured OpenAI extraction |
 | OpenAI | Claim extraction provider (`openai:gpt-4.1-mini`) |
-| MCP | Lifecycle evidence transport |
+| MCP | Lifecycle evidence transport (default) |
+| GitHub REST API | Optional lifecycle evidence via Issues (`TRUTH_EXPIRY_LIFECYCLE_SOURCE=github`) |
 
 ### Validation
 
@@ -270,7 +272,8 @@ No exported architecture image is committed yet; see [`../assets/README.md`](../
 | Pydantic models | Structured extraction and config DTOs |
 | Deterministic query grounding | `truthexpiry/services/query_grounding.py` |
 | Claim-schema catalog | `truthexpiry/services/claim_schema.py` |
-| Lifecycle repository | `lifecycle_mcp/data/lifecycle_records.json` |
+| Lifecycle repository | `lifecycle_mcp/data/lifecycle_records.json` (MCP default) |
+| GitHub Issues adapter | `adapters/github_lifecycle/` — `te:*` labels, title/body fallback |
 | Deterministic validity labeler | `truthexpiry/services/labeler.py` |
 
 ### Operations
@@ -310,8 +313,8 @@ Timed script: [`../demo/recording-script.md`](../demo/recording-script.md) (targ
 3. **Current report-export claim** — “disabled” → **CURRENT** (PROD-482).
 4. **Informational query** — guidance with supported claim families; no invented label.
 5. **Numeric superseded claim** — “100 requests” → **SUPERSEDED** (PROD-511).
-6. **Record-flip beat** — highlight Slack `enabled` vs authoritative **PROD-482** (hero moment).
-7. **Close** — judges get a seeded sandbox workspace; model extracts, code decides validity.
+6. **Record-flip beat** — edit authoritative **GitHub issue** label (or MCP JSON fallback); same query flips **SUPERSEDED** → **CURRENT** (hero moment).
+7. **Close** — same pipeline for MCP or GitHub; model extracts, code decides validity.
 
 **Not in the primary video:** MCP outage recovery (supplementary clip only).
 
@@ -323,7 +326,7 @@ Preflight and acceptance: [`../demo/preflight.md`](../demo/preflight.md), [`../d
 
 Copy-ready limitations answer:
 
-- **Synthetic lifecycle dataset** for the hackathon demo—not a live Jira or policy registry integration.
+- **Default demo lifecycle data** is synthetic JSON behind MCP. **GitHub Issues mode** stores the same record shape in a real external system — not a live Jira integration yet, but the port pattern is proven.
 - **Public Slack evidence only** by design.
 - **No cross-turn conversational memory**; each request is independent.
 - **Live extraction** depends on OpenAI availability; failures fail closed.

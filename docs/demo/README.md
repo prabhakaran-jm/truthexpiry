@@ -30,7 +30,7 @@ This guide coordinates:
 | Slack Socket Mode | Live |
 | `assistant.search.context` | Live |
 | OpenAI claim extraction | Live (`TRUTH_EXPIRY_CLAIM_EXTRACTOR=live`) |
-| Lifecycle MCP | Live |
+| Lifecycle MCP | Live (default) or **GitHub Issues** when `TRUTH_EXPIRY_LIFECYCLE_SOURCE=github` |
 | Validity labeler | Deterministic (always) |
 
 Use for the **primary hackathon video** unless a documented backup is required.
@@ -146,9 +146,9 @@ For live-acceptance row 9 ([live-acceptance.md](live-acceptance.md)):
 
 <a id="github-lifecycle-evidence"></a>
 
-## GitHub lifecycle evidence (optional)
+## GitHub lifecycle evidence (recommended for Scene 5)
 
-Use GitHub Issues as the authoritative lifecycle source instead of the local MCP server.
+Use GitHub Issues as the authoritative lifecycle source instead of the local MCP server. **Best for the hero record-flip beat:** the adapter has **no cache**, so editing a `te:value:` label on GitHub flips the verdict on the next query — no MCP restart, no hot-reload flag, no worker restart.
 
 ### Environment
 

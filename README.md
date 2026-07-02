@@ -38,25 +38,48 @@ flowchart LR
 
   subgraph deterministic["Deterministic validation"]
     ground["Query grounding and schema validation"]
-    mcp["Lifecycle MCP evidence"]
+    evidence["Lifecycle evidence port"]
     label["Validity labeler"]
   end
 
   slack["Public Slack evidence<br/>assistant.search.context"] --> llm
   llm --> ground
-  ground --> mcp
-  mcp --> label
+  ground --> evidence
+  mcp["Lifecycle MCP<br/>default"] --> evidence
+  github["GitHub Issues<br/>te:* labels"] --> evidence
+  evidence --> label
   label --> reply["Slack response"]
 
   classDef probabilistic fill:#fff3cd,stroke:#856404
   classDef deterministic fill:#d1ecf1,stroke:#0c5460
   class llm probabilistic
-  class ground,mcp,label deterministic
+  class ground,evidence,label deterministic
 ```
 
 **Authority boundary:** the model proposes structure only. Deterministic code grounds the claim, fetches lifecycle evidence, and assigns **CURRENT**, **SUPERSEDED**, **CONFLICTING**, or **UNVERIFIED**. The model never assigns validity.
 
 Full diagram source: [`docs/architecture/truthexpiry-architecture.mmd`](docs/architecture/truthexpiry-architecture.mmd)
+
+## Real evidence sources — same pipeline
+
+Lifecycle authority is pluggable behind **`LifecycleEvidencePort`**. The pipeline, labeler, and Slack response path are unchanged — only the evidence adapter swaps.
+
+| Source | When | Authority store |
+| --- | --- | --- |
+| **Lifecycle MCP** (default) | `TRUTH_EXPIRY_LIFECYCLE_SOURCE=mcp` or unset | Bearer-authenticated MCP server reading `lifecycle_records.json` |
+| **GitHub Issues** (opt-in) | `TRUTH_EXPIRY_LIFECYCLE_SOURCE=github` | Issues in your repo with `te:record:`, `te:state:`, `te:value:`, and related labels |
+
+GitHub mode uses **stdlib `urllib` only** (no new dependency). Issues are read via the REST API; `te:*` labels are preferred, with title/body fallback parsing. The adapter has **no cache** — each query re-fetches issues, so editing a label on GitHub flips the verdict live without restart or hot-reload flags.
+
+```powershell
+$env:TRUTH_EXPIRY_LIFECYCLE_SOURCE = "github"
+$env:TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO = "owner/repo"
+$env:TRUTH_EXPIRY_GITHUB_TOKEN = "github_pat_..."
+python scripts/seed_github_lifecycle_issues.py --demo-core
+python app.py
+```
+
+Operator guide: [`docs/demo/README.md#github-lifecycle-evidence`](docs/demo/README.md#github-lifecycle-evidence)
 
 ## Why this exists
 
@@ -68,7 +91,7 @@ Slack search can return a statement that *sounds* right because it is semantical
 2. **Socket Mode** delivers the event to the worker.
 3. **`assistant.search.context`** retrieves **public-channel** message evidence (one RTS call per request).
 4. **OpenAI** extracts **zero or one** structured claim using opaque evidence IDs (`evidence-1`, …).
-5. **Deterministic code** grounds the claim against the query and catalog schema, then queries the **lifecycle MCP**.
+5. **Deterministic code** grounds the claim against the query and catalog schema, then queries **lifecycle evidence** (MCP by default, or GitHub Issues when configured).
 6. The **deterministic labeler** assigns the final validity result and the worker replies in Slack.
 
 There is no cross-turn conversation memory and no durable store of Slack message bodies.
@@ -97,7 +120,7 @@ A query may also produce **no structured claim** when it is informational (“te
 
 - Claim-schema catalog and query-value grounding.
 - Evidence-ID mapping and structured-output validation.
-- Lifecycle record interpretation via MCP.
+- Lifecycle record interpretation via `LifecycleEvidencePort` (MCP or GitHub Issues adapter).
 - Validity label assignment and fail-closed fallbacks when extraction or evidence is unavailable.
 
 Repository-level evidence: [`docs/submission/technical-proof.md`](docs/submission/technical-proof.md)
@@ -264,7 +287,7 @@ Factual verification record: [`docs/submission/technical-proof.md`](docs/submiss
 | Path | Role |
 | --- | --- |
 | `listeners/` | Slack event parsing and response rendering |
-| `adapters/` | Slack RTS, OpenAI extraction, lifecycle MCP clients |
+| `adapters/` | Slack RTS, OpenAI extraction, lifecycle MCP and GitHub Issues clients |
 | `truthexpiry/services/` | Pipeline orchestration, deterministic labeler, claim schema |
 | `truthexpiry/ops/` | Health, metrics, shutdown, Socket Mode wiring |
 | `lifecycle_mcp/` | Independently deployable lifecycle evidence server |
@@ -274,7 +297,7 @@ Factual verification record: [`docs/submission/technical-proof.md`](docs/submiss
 ## Limitations
 
 - **Public Slack evidence only** — by design for the hackathon demo scope.
-- **Synthetic lifecycle dataset** (`lifecycle_mcp/data/lifecycle_records.json`) — not a live Jira integration.
+- **Default demo lifecycle data** is synthetic JSON served by MCP (`lifecycle_mcp/data/lifecycle_records.json`). **GitHub Issues mode** (`TRUTH_EXPIRY_LIFECYCLE_SOURCE=github`) stores the same record shape in a real external system — Jira and policy registries can plug in via the same port.
 - **No durable cross-turn memory** — each request is independent.
 - **Live extraction** depends on OpenAI availability; failures fail closed with a generic message.
 - **Optional event deduplication** is in-memory only — not a durable store.

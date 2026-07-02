@@ -2,7 +2,7 @@
 
 Executable script for the **primary `live` profile** hackathon video.
 
-**Assumed hard maximum: 3:00.** Confirm against the hackathon platform before recording. **Target timeline: 2:50** — leaves ~10 seconds of margin for Slack rendering, cursor movement, transitions, narration pauses, and platform rounding. Do not plan to end at 3:00.
+**Assumed hard maximum: 3:00.** Confirm against the hackathon platform before recording. **Target timeline: 2:45** — leaves ~15 seconds of margin for Slack rendering, cursor movement, transitions, narration pauses, and platform rounding. Do not plan to end at 3:00.
 
 **Operator guide:** [README.md](README.md) · **Capture checklist:** [shot-list.md](shot-list.md)
 
@@ -19,8 +19,8 @@ Executable script for the **primary `live` profile** hackathon video.
 | Scene 3 — safe guidance | 1:28–1:45 | 0:17 |
 | Scene 4 — numeric SUPERSEDED | 1:45–2:08 | 0:23 |
 | Scene 5 — record flip | 2:08–2:28 | 0:20 |
-| Close | 2:28–2:50 | 0:22 |
-| **Total (target)** | | **2:50** |
+| Close | 2:28–2:45 | 0:17 |
+| **Total (target)** | | **2:45** |
 
 **Dropped from primary video:** MCP outage recovery (Option B). Capture that as an optional supplementary clip per [shot-list.md](shot-list.md) — do not risk the 2:50 budget on live process restarts.
 
@@ -47,7 +47,7 @@ Executable script for the **primary `live` profile** hackathon video.
 | --- | --- |
 | **Screen** | Simplified Mermaid from [README](../../README.md) or full [architecture source](../architecture/truthexpiry-architecture.mmd) — highlight **Probabilistic extraction** vs **Deterministic validation** |
 | **Action** | Point to OpenAI box vs labeler/MCP boxes (mouse highlight only) |
-| **Narration** | “TruthExpiry searches **public Slack evidence**. OpenAI extracts **zero or one** structured claim. Lifecycle MCP returns lifecycle records. **Deterministic code** assigns CURRENT, SUPERSEDED, CONFLICTING, or UNVERIFIED. The **model never assigns validity**.” |
+| **Narration** | “TruthExpiry searches **public Slack evidence**. OpenAI extracts **zero or one** structured claim. Lifecycle evidence comes from **MCP or GitHub Issues** — same pipeline, same labeler. **Deterministic code** assigns CURRENT, SUPERSEDED, CONFLICTING, or UNVERIFIED. The **model never assigns validity**.” |
 | **Cursor** | Trace flow left-to-right |
 | **Zoom** | 100–125% on diagram |
 | **Max wait** | 17 s |
@@ -133,7 +133,34 @@ Executable script for the **primary `live` profile** hackathon video.
 
 ## 2:08–2:28 — Scene 5: live record flip (hero beat)
 
-**Prerequisite:** MCP started with dataset hot reload enabled (see [demo README — Live record flip](README.md#live-record-flip-for-scene-5)):
+**Primary path — GitHub Issues (recommended):** shows lifecycle authority in a **real external system**. No MCP restart, no hot-reload flag — the adapter has no cache.
+
+**Prerequisite:** worker configured for GitHub lifecycle evidence (see [demo README — GitHub lifecycle evidence](README.md#github-lifecycle-evidence)):
+
+```bash
+TRUTH_EXPIRY_LIFECYCLE_SOURCE=github
+TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO=owner/repo
+TRUTH_EXPIRY_GITHUB_TOKEN=github_pat_...
+python scripts/seed_github_lifecycle_issues.py --demo-core
+```
+
+| Field | Detail |
+| --- | --- |
+| **Screen** | GitHub issue for **PROD-482** (crop token) + Slack thread |
+| **Step 0** (~5 s) | Show issue labels: `te:record:PROD-482`, `te:value:disabled`, `te:state:SHIPPED`, etc. |
+| **Step 1** | Run Scene 1 query: `Is report export available on the Starter plan?` → **SUPERSEDED** with timeline `Enabled … PROD-481` → `Disabled … PROD-482` |
+| **Step 2** | On GitHub, change `te:value:disabled` → `te:value:enabled` (or edit the Value line in the issue body) |
+| **Step 3** | Re-run the **same query** in a fresh thread → **CURRENT** on the same evidence |
+| **Narration** | “Slack still says **enabled**. We changed the **authoritative GitHub issue** — not the model. Same question, same evidence — the verdict flips from **SUPERSEDED** to **CURRENT**.” |
+| **Cursor** | Pause on lifecycle timeline block for at least 3 seconds on the second result |
+| **Zoom** | **150%** on lifecycle timeline block; GitHub labels readable in Step 0 |
+| **Max wait** | **20 s** per query |
+| **Retake if** | Verdict does not flip after label edit; timeline unreadable |
+| **Fallback** | MCP JSON hot-reload path below |
+
+### Fallback — MCP dataset hot reload
+
+If GitHub mode is unavailable, use MCP with dataset hot reload (see [demo README — Live record flip](README.md#live-record-flip-for-scene-5)):
 
 ```bash
 TRUTH_EXPIRY_LIFECYCLE_MCP_DATASET_PATH=lifecycle_mcp/data/lifecycle_records.json
@@ -143,27 +170,23 @@ TRUTH_EXPIRY_LIFECYCLE_MCP_DATASET_HOT_RELOAD=1
 | Field | Detail |
 | --- | --- |
 | **Screen** | Slack thread + editor with `lifecycle_records.json` (crop secrets) |
-| **Step 1** | Run Scene 1 query: `Is report export available on the Starter plan?` → **SUPERSEDED** with timeline `Enabled … PROD-481` → `Disabled … PROD-482` |
+| **Step 1** | Scene 1 query → **SUPERSEDED** |
 | **Step 2** | Edit **PROD-482** `value` from `disabled` to `enabled`; save file (no MCP restart) |
-| **Step 3** | Re-run the **same query** in a fresh thread → **CURRENT** on the same evidence |
-| **Narration** | “Slack still says **enabled**. We updated the authoritative lifecycle record. Same question, same evidence — the verdict flips from **SUPERSEDED** to **CURRENT**.” |
-| **Cursor** | Pause on lifecycle timeline block for at least 3 seconds on the second result |
-| **Zoom** | **150%** on lifecycle timeline block |
-| **Max wait** | **20 s** per query |
-| **Retake if** | Verdict does not flip after save; timeline unreadable |
+| **Step 3** | Re-run the same query → **CURRENT** |
+| **Narration** | “We updated the authoritative lifecycle record. Same question — the verdict flips.” |
 | **Fallback** | Stop MCP → edit record → restart MCP (~15 s); worker recovers without restart |
 
-This scene replaces the former **operational proof** segment in the primary 2:50 cut. Judges care about the validity flip, not curl output.
+This scene replaces the former **operational proof** segment in the primary cut. Judges care about the validity flip, not curl output.
 
 ---
 
-## 2:28–2:50 — Close
+## 2:28–2:45 — Close
 
 | Field | Detail |
 | --- | --- |
-| **Screen** | Slack SUPERSEDED crop or architecture thumbnail — no secrets |
-| **Narration** | “TruthExpiry gives hackathon judges a **sandbox workspace** with seeded evidence and seven claim families. **The model extracts. Deterministic systems decide what is still valid.**” |
-| **Max wait** | 22 s |
+| **Screen** | Slack SUPERSEDED crop, GitHub issue labels, or architecture thumbnail — no secrets |
+| **Narration** | “TruthExpiry separates **what Slack retrieved** from **what lifecycle authority says today**. Same pipeline for MCP or GitHub Issues. **The model extracts. Deterministic systems decide what is still valid.**” |
+| **Max wait** | 17 s |
 | **Retake if** | Closing claims universal truth or undeployed production URL |
 | **Do not claim** | Final video URL, `v1.0.0` tag, or signed live acceptance |
 
@@ -239,14 +262,14 @@ Read **before** showing product output if not on `live` profile.
 | 2 | Is report export disabled on the Starter plan? | CURRENT | PROD-482 |
 | 3 | Tell me about report export on the Starter plan. | Guidance — no validity label | — |
 | 4 | Is the API rate limit 100 requests for Starter? | SUPERSEDED | PROD-511 |
-| 5 | Is report export available on the Starter plan? (×2, before/after JSON edit) | SUPERSEDED → CURRENT | PROD-482 |
+| 5 | Is report export available on the Starter plan? (×2, before/after GitHub label or JSON edit) | SUPERSEDED → CURRENT | PROD-482 |
 
 ---
 
 ## Truthfulness rules (non-negotiable)
 
 - No edited Slack output presented as live.
-- Lifecycle JSON edits only as part of documented Scene 5 hot-reload demo (on camera or disclosed).
+- Lifecycle authority edits only as part of documented Scene 5 (GitHub label edit on camera, MCP JSON hot-reload, or disclosed).
 - No fake extractor presented as OpenAI without Backup A disclosure.
 - No private Slack content on screen.
 - No silent profile switching.

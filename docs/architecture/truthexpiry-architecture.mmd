@@ -38,7 +38,9 @@ flowchart LR
       direction TB
       query_ground["Query-value grounding"]
       schema_val["Claim-schema validation"]
+      lifecycle_port["Lifecycle evidence port"]
       mcp_client["Lifecycle MCP client"]
+      github_client["GitHub Issues adapter"]
       labeler["Deterministic labeler<br/>CURRENT / SUPERSEDED /<br/>CONFLICTING / UNVERIFIED"]
     end
   end
@@ -61,6 +63,12 @@ flowchart LR
     lifecycle_repo["Lifecycle repository<br/>read-only synthetic records"]
   end
 
+  subgraph github_boundary["GitHub lifecycle evidence boundary"]
+    direction TB
+    github_api["GitHub REST API"]
+    github_issues["Issues with te:* labels<br/>no adapter cache"]
+  end
+
   %% Primary request flow (left to right)
   slack_user -->|"app mention or DM"| slack_platform
   slack_platform -->|"Socket Mode event"| socket_mode
@@ -71,12 +79,19 @@ flowchart LR
   llm_extract <-->|"structured extraction only<br/>no lifecycle records"| openai_api
   llm_extract --> query_ground
   query_ground --> schema_val
-  schema_val --> mcp_client
+  schema_val --> lifecycle_port
+  lifecycle_port --> mcp_client
+  lifecycle_port --> github_client
   mcp_client -->|"bearer-authenticated tool call"| mcp_endpoint
+  github_client -->|"GET /repos/.../issues"| github_api
   mcp_endpoint --> lifecycle_repo
   lifecycle_repo --> mcp_endpoint
   mcp_endpoint --> mcp_client
+  github_api --> github_issues
+  github_issues --> github_api
+  github_api --> github_client
   mcp_client --> labeler
+  github_client --> labeler
   labeler --> reply
   reply --> slack_platform
   slack_platform --> slack_user
@@ -92,14 +107,16 @@ flowchart LR
   %% Styling
   class slack_user,slack_platform,openai_api external
   class llm_extract probabilistic
-  class query_ground,schema_val,mcp_client,labeler deterministic
+  class query_ground,schema_val,lifecycle_port,mcp_client,github_client,labeler deterministic
   class socket_mode,worker_health,worker_logs,outage_mon,bearer_auth,mcp_health operational
-  class slack_boundary,openai_boundary,mcp_boundary,worker_boundary boundary
+  class slack_boundary,openai_boundary,mcp_boundary,github_boundary,worker_boundary boundary
 
   %% Callouts (concise; no secrets or URLs)
   rts_note["Public Slack messages only<br/>Request-scoped action token<br/>No message persistence"]
   llm_note["Model never assigns validity<br/>No conversation history"]
-  mcp_note["Worker stays live during MCP outage<br/>Readiness recovers without restart"]
+  github_note["Opt-in via TRUTH_EXPIRY_LIFECYCLE_SOURCE=github<br/>Label edit flips verdict without restart"]
+  github_client --- github_note
   rts_adapter --- rts_note
   llm_extract --- llm_note
+  mcp_note["Worker stays live during MCP outage<br/>Readiness recovers without restart"]
   outage_mon --- mcp_note

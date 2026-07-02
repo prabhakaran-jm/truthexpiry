@@ -14,6 +14,7 @@ Capture checklist for screenshots, architecture exports, and supplementary proof
 | S2 | `current-example.png` | Screenshot | Scene 2 query + **CURRENT** + **PROD-482** | `live` | Same as S1 | Query, CURRENT, PROD-482 | Secrets, workspace clutter | README examples, submission gallery | | |
 | S3 | `no-claim-safety.png` | Screenshot | Scene 3 — no validity label / no structured claim | `live` | Same as S1 | Informational query, absence of label | Fabricated “no claim” text overlay | README examples, submission gallery | | |
 | S5 | `record-flip-prod-482.png` | Screenshot | Scene 5 — lifecycle timeline + PROD-482 highlight on SUPERSEDED | `live` | Tight crop on timeline block | PROD-482, stated Slack value, Superseded header | Secrets | README hero, video b-roll, thumbnail | | |
+| S5b | `github-issue-labels.png` | Screenshot | Scene 5 Step 0 — PROD-482 issue `te:*` labels | `live` + GitHub | Landscape; labels readable | te:record, te:value, te:state | PAT, token | README, Devpost, video b-roll | | |
 | S6 | `truthexpiry-architecture.svg` | Export | Architecture diagram from Mermaid source | N/A (diagram) | Vector; full labels visible | Probabilistic vs deterministic zones | URLs, tokens | README, submission, video overlay | | |
 | S7 | `truthexpiry-architecture-16x9.png` | Export | Architecture raster 1920×1080 | N/A (diagram) | 16:9 white background | Same as S6 | Cropped labels | Slides, video b-roll | | |
 | S8 | `health-readiness.png` | Screenshot | Optional health proof — HTTP **200** on four probes | `live` | Terminal large font | Bounded JSON status | `.env`, tokens | Technical proof (supplementary) | | |
@@ -46,6 +47,14 @@ Capture checklist for screenshots, architecture exports, and supplementary proof
 - **Source scene:** [recording-script Scene 5](recording-script.md#scene-5-record-flip)
 - **Must show:** Superseded header, `enabled` stated value, **PROD-482** in lifecycle timeline
 - **Primary hero asset** for README and Devpost gallery
+- **Preferred b-roll:** GitHub issue with `te:record:PROD-482` and `te:value:*` labels visible (crop PAT)
+
+### S5b — github-issue-labels.png (optional)
+
+- **Source:** Scene 5 Step 0 — PROD-482 issue labels before/after flip
+- **Must show:** `te:record:`, `te:value:`, `te:state:` labels
+- **Must hide:** `TRUTH_EXPIRY_GITHUB_TOKEN`, PAT in URL bar
+- **Destination:** README real-evidence section, video b-roll, Devpost gallery
 
 ### S6 / S7 — architecture exports
 
