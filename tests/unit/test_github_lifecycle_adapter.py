@@ -132,6 +132,45 @@ def test_github_adapter_ignores_issue_with_incomplete_label_set() -> None:
     assert adapter.fetch_records(key) == []
 
 
+def test_github_adapter_skips_malformed_issue_and_keeps_valid_records() -> None:
+    key = build_claim_key(
+        "report_export",
+        "availability",
+        {"plan": "starter", "region": "global"},
+    )
+    valid_issue = _issue(
+        [
+            "te:record:PROD-482",
+            "te:entity:report_export",
+            "te:attribute:availability",
+            "te:scope:plan=starter",
+            "te:scope:region=global",
+            "te:state:SHIPPED",
+            "te:value:disabled",
+            "te:effective:2026-05-12",
+        ]
+    )
+    malformed_issue = _issue(
+        [
+            "te:record:PROD-999",
+            "te:entity:report_export",
+            "te:attribute:availability",
+            "te:scope:plan=starter",
+            "te:scope:region=global",
+            "te:state:NOT_A_STATE",
+            "te:value:disabled",
+            "te:effective:2026-05-12",
+        ]
+    )
+    adapter = GitHubLifecycleEvidenceAdapter(
+        repository="owner/repo",
+        auth_token="token",
+        client=_FakeClient([malformed_issue, valid_issue]),
+    )
+    records = adapter.fetch_records(key)
+    assert [record.record_id for record in records] == ["PROD-482"]
+
+
 def test_github_adapter_fails_closed_on_transport_error() -> None:
     key = build_claim_key(
         "report_export",

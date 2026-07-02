@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from adapters.github_lifecycle.client import GitHubLifecycleClient
 from adapters.github_lifecycle.errors import (
     GitHubLifecycleResponseError,
@@ -9,6 +11,8 @@ from adapters.github_lifecycle.mapper import map_issue_to_record
 from truthexpiry.models.claim import ClaimKey
 from truthexpiry.models.evidence import LifecycleRecord
 from truthexpiry.ports.lifecycle import LifecycleEvidenceUnavailableError
+
+_logger = logging.getLogger(__name__)
 
 
 class GitHubLifecycleEvidenceAdapter:
@@ -41,14 +45,30 @@ class GitHubLifecycleEvidenceAdapter:
     def fetch_records(self, key: ClaimKey) -> list[LifecycleRecord]:
         try:
             issues = self._client.fetch_issues()
-            records: list[LifecycleRecord] = []
-            for issue in issues:
-                record = map_issue_to_record(issue, expected_key=key)
-                if record is not None:
-                    records.append(record)
-            records.sort(key=lambda record: (record.effective_date, record.record_id))
-            return records
         except (GitHubLifecycleTransportError, GitHubLifecycleResponseError) as exc:
             raise LifecycleEvidenceUnavailableError(
                 "Authoritative lifecycle evidence is currently unavailable."
             ) from exc
+
+        records: list[LifecycleRecord] = []
+        skipped = 0
+        for issue in issues:
+            try:
+                record = map_issue_to_record(issue, expected_key=key)
+            except GitHubLifecycleResponseError:
+                # One malformed issue must not poison every other record
+                # for this claim key; skip it and keep valid evidence.
+                skipped += 1
+                continue
+            if record is not None:
+                records.append(record)
+        if skipped:
+            _logger.warning(
+                "Skipped GitHub lifecycle issues with malformed te:* metadata",
+                extra={
+                    "event": "github_lifecycle_issue_skipped",
+                    "skipped_count": skipped,
+                },
+            )
+        records.sort(key=lambda record: (record.effective_date, record.record_id))
+        return records

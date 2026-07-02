@@ -58,6 +58,12 @@ __pycache__/
 # Scaffold generation temp dirs
 _tmp-starter/
 
+# One-off local operator scripts — never commit
+scripts/_*.py
+
+# Benchmarks
+.benchmarks/
+
 # Testing
 .cache/
 .pytest_cache/

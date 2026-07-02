@@ -390,8 +390,8 @@ Counts and test results recorded during hackathon submission prep (update `<FINA
 
 | Check | Result |
 | --- | --- |
-| Collected | 512 |
-| `pytest -q` | 511 passed, 1 skipped |
+| Collected | 541 |
+| `pytest -q` | 540 passed, 1 skipped |
 | `pytest -q tests/integration/` | 11 passed |
 
 M5 live acceptance has **not** passed at the time of this document. Demo video and final tag are **not** claimed.

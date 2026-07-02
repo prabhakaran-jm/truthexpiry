@@ -25,10 +25,24 @@ class GitHubLifecycleClient:
         self._api_url = api_url.rstrip("/")
         self._timeout_seconds = timeout_seconds
 
+    _PER_PAGE = 100
+    _MAX_PAGES = 10
+
     def fetch_issues(self) -> list[dict[str, object]]:
-        return self._request_json_list(
-            f"/repos/{self._repository}/issues?{parse.urlencode({'state': 'all', 'per_page': '100'})}"
-        )
+        issues: list[dict[str, object]] = []
+        for page in range(1, self._MAX_PAGES + 1):
+            query = parse.urlencode(
+                {
+                    "state": "all",
+                    "per_page": str(self._PER_PAGE),
+                    "page": str(page),
+                }
+            )
+            batch = self._request_json_list(f"/repos/{self._repository}/issues?{query}")
+            issues.extend(batch)
+            if len(batch) < self._PER_PAGE:
+                break
+        return issues
 
     def create_issue(
         self,
