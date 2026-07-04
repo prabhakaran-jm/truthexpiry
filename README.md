@@ -4,17 +4,11 @@
 
 TruthExpiry searches public Slack evidence, extracts a concrete claim, checks it against lifecycle records, and deterministically tells users whether it is **current**, **superseded**, **conflicting**, or **unverified**.
 
-## Demo media
+## Demo video
 
-| Asset | Path (after capture) | Status |
-| --- | --- | --- |
-| Hero screenshot (record flip) | [`docs/assets/record-flip-prod-482.png`](docs/assets/record-flip-prod-482.png) | Pending capture — see [shot list](docs/demo/shot-list.md) |
-| Demo video | `<DEMO_VIDEO_URL>` | Pending upload |
-| Architecture diagram | [`docs/assets/truthexpiry-architecture.svg`](docs/assets/truthexpiry-architecture.svg) | Export per [assets README](docs/assets/README.md) |
+[YouTube walkthrough](https://youtu.be/C2bAQIO4Occ) · Architecture source: [`docs/architecture/truthexpiry-architecture.mmd`](docs/architecture/truthexpiry-architecture.mmd) · Export: [`docs/assets/README.md`](docs/assets/README.md)
 
-**Capture guide:** [docs/demo/recording-script.md](docs/demo/recording-script.md) · [docs/demo/shot-list.md](docs/demo/shot-list.md)
-
-Judges with sandbox access: open **TruthExpiry** in `#truthexpiry-demo` and ask explicit claims (report export, API rate limit, refund policy, and more). Run `scripts/seed_demo_workspace.py` if evidence messages are missing.
+Judges or testers with sandbox access: open **TruthExpiry** in `#truthexpiry-demo` and ask explicit claims (report export, API rate limit, refund policy, and more). Run `scripts/seed_demo_workspace.py` if evidence messages are missing.
 
 ## What you get in practice
 
@@ -79,7 +73,7 @@ python scripts/seed_github_lifecycle_issues.py --demo-core
 python app.py
 ```
 
-Operator guide: [`docs/demo/README.md#github-lifecycle-evidence`](docs/demo/README.md#github-lifecycle-evidence)
+For judge uptime on Render, see [`docs/runbooks/README.md#render-github`](docs/runbooks/README.md#render-github).
 
 ## Why this exists
 
@@ -123,8 +117,6 @@ A query may also produce **no structured claim** when it is informational (“te
 - Lifecycle record interpretation via `LifecycleEvidencePort` (MCP or GitHub Issues adapter).
 - Validity label assignment and fail-closed fallbacks when extraction or evidence is unavailable.
 
-Repository-level evidence: [`docs/submission/technical-proof.md`](docs/submission/technical-proof.md)
-
 ## Slack integration
 
 | Property | Behavior |
@@ -151,16 +143,7 @@ Repository-level evidence: [`docs/submission/technical-proof.md`](docs/submissio
 
 These are engineering guarantees documented in the repository, not formal compliance certifications.
 
-## Demo preparation
-
-| Document | Purpose |
-| --- | --- |
-| [`docs/demo/README.md`](docs/demo/README.md) | Demo operator guide (startup, reset, retake rules) |
-| [`docs/demo/recording-script.md`](docs/demo/recording-script.md) | Timed recording script and narration |
-| [`docs/demo/shot-list.md`](docs/demo/shot-list.md) | Screenshot and asset capture checklist |
-| [`docs/demo/preflight.md`](docs/demo/preflight.md) | Read-only readiness checks before recording |
-| [`docs/demo/live-acceptance.md`](docs/demo/live-acceptance.md) | Final acceptance matrix (unsigned until live run) |
-| [`docs/demo/troubleshooting.md`](docs/demo/troubleshooting.md) | Recovery guide during demo prep |
+## Preflight
 
 ```powershell
 python scripts/demo_preflight.py --profile live
@@ -258,7 +241,7 @@ During a **temporary MCP outage**, the worker stays **live** (`/healthz` 200) bu
 
 Optional: metrics on port 9090 (`TRUTH_EXPIRY_METRICS_ENABLED=1`) and in-memory event-ID deduplication (`TRUTH_EXPIRY_DEDUP_EVENT_IDS=1`).
 
-Details: [`docs/MILESTONE_4.md`](docs/MILESTONE_4.md), [`docs/runbooks/deployment.md`](docs/runbooks/deployment.md), [`docs/runbooks/secrets-rotation.md`](docs/runbooks/secrets-rotation.md)
+Details: [`docs/runbooks/README.md`](docs/runbooks/README.md)
 
 ## Tests and verification
 
@@ -280,8 +263,6 @@ CI workflows in [`.github/workflows/`](.github/workflows/):
 - `security.yml` — dependency audit
 - `containers.yml` — container build smoke
 
-Factual verification record: [`docs/submission/technical-proof.md`](docs/submission/technical-proof.md)
-
 ## Project structure
 
 | Path | Role |
@@ -292,11 +273,11 @@ Factual verification record: [`docs/submission/technical-proof.md`](docs/submiss
 | `truthexpiry/ops/` | Health, metrics, shutdown, Socket Mode wiring |
 | `lifecycle_mcp/` | Independently deployable lifecycle evidence server |
 | `scripts/demo_preflight.py` | Read-only demo readiness command |
-| `docs/` | Architecture, demo guides, milestones, runbooks |
+| `docs/` | Architecture, runbooks, internal notes |
 
 ## Limitations
 
-- **Public Slack evidence only** — by design for the hackathon demo scope.
+- **Public Slack evidence only** — by design for the MVP scope.
 - **Default demo lifecycle data** is synthetic JSON served by MCP (`lifecycle_mcp/data/lifecycle_records.json`). **GitHub Issues mode** (`TRUTH_EXPIRY_LIFECYCLE_SOURCE=github`) stores the same record shape in a real external system — Jira and policy registries can plug in via the same port.
 - **No durable cross-turn memory** — each request is independent.
 - **Live extraction** depends on OpenAI availability; failures fail closed with a generic message.
@@ -307,10 +288,10 @@ Factual verification record: [`docs/submission/technical-proof.md`](docs/submiss
 
 | Resource | Link |
 | --- | --- |
+| Documentation index | [`docs/README.md`](docs/README.md) |
+| Operations runbooks | [`docs/runbooks/README.md`](docs/runbooks/README.md) |
 | Architecture source | [`docs/architecture/truthexpiry-architecture.mmd`](docs/architecture/truthexpiry-architecture.mmd) |
-| Technical proof | [`docs/submission/technical-proof.md`](docs/submission/technical-proof.md) |
-| Asset export guide | [`docs/assets/README.md`](docs/assets/README.md) |
-| Milestones M1–M5 | [`docs/MILESTONE_1.md`](docs/MILESTONE_1.md) … [`docs/MILESTONE_5.md`](docs/MILESTONE_5.md) |
+| Diagram export | [`docs/assets/README.md`](docs/assets/README.md) |
 | Agent / reviewer guides | [`AGENTS.md`](AGENTS.md), [`REVIEW.md`](REVIEW.md) |
 
 ## License

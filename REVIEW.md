@@ -116,19 +116,8 @@ Use this before merging changes, opening a PR, or marking a milestone complete.
 - [ ] `.cursor/`, `.claude/`, `.slack/`, `data/` not staged.
 - [ ] Commits are focused; unrelated refactors split out when possible.
 
-## Milestone 5 (demo and submission)
-
 - [ ] Demo preflight is read-only and never prints secret values or response bodies.
-- [ ] `python scripts/demo_preflight.py --profile backup-b` passes on a clean tree before recording prep.
-- [ ] Live acceptance matrix in [docs/demo/live-acceptance.md](docs/demo/live-acceptance.md) completed with safe notes only.
-- [ ] README opening leads with “Similarity is not validity” and does not claim unsigned acceptance passed.
-- [ ] Architecture Mermaid source in [docs/architecture/truthexpiry-architecture.mmd](docs/architecture/truthexpiry-architecture.mmd) matches product boundaries (LLM does not assign validity).
-- [ ] Technical proof in [docs/submission/technical-proof.md](docs/submission/technical-proof.md) uses placeholders only — no fabricated URLs or unsigned acceptance claims.
-- [ ] Submission copy in [docs/submission/submission-copy.md](docs/submission/submission-copy.md) uses placeholders only and does not claim live acceptance or video passed.
-- [ ] M5 changes do not modify frozen product paths (`adapters/slack_rts/`, `adapters/llm/`, labeler, query grounding, lifecycle JSON).
-- [ ] Backup demo modes are disclosed when used (`backup-a`, `backup-b`).
-- [ ] Recording follows [docs/demo/recording-script.md](docs/demo/recording-script.md); no edited Slack output, hidden profile switches, or private content on screen.
-- [ ] Captured media passes [docs/demo/shot-list.md](docs/demo/shot-list.md) privacy review before README/submission insertion.
+- [ ] `python scripts/demo_preflight.py --profile backup-b` passes on a clean tree when preflight is in scope.
 
 ## Quick verification commands
 

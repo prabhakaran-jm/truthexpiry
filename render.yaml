@@ -1,0 +1,39 @@
+# Minimal TruthExpiry worker — GitHub lifecycle mode only (no MCP).
+# Connect this repo in Render → New → Blueprint, then set secret env vars in the dashboard.
+#
+# IMPORTANT: Only one Socket Mode connection per SLACK_APP_TOKEN. Stop local `python app.py`
+# before this service is live, or Slack events will be dropped unpredictably.
+
+services:
+  - type: web
+    name: truthexpiry-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: TRUTH_EXPIRY_HEALTH_HOST
+        value: 0.0.0.0
+      - key: TRUTH_EXPIRY_HEALTH_PORT
+        fromService:
+          type: web
+          name: truthexpiry-worker
+          property: port
+      - key: TRUTH_EXPIRY_LIFECYCLE_SOURCE
+        value: github
+      - key: TRUTH_EXPIRY_CLAIM_EXTRACTOR
+        value: live
+      - key: TRUTH_EXPIRY_LOG_FORMAT
+        value: json
+      # Override in the Render dashboard if you fork the repo.
+      - key: TRUTH_EXPIRY_GITHUB_LIFECYCLE_REPO
+        value: prabhakaran-jm/truthexpiry
+      - key: SLACK_BOT_TOKEN
+        sync: false
+      - key: SLACK_APP_TOKEN
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: TRUTH_EXPIRY_GITHUB_TOKEN
+        sync: false

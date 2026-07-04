@@ -19,12 +19,12 @@ TruthExpiry prevents Slack agents from repeating stale information. A user asks 
 |-----------|--------|
 | **M0** | Scaffold merge, domain package, ports, fake adapters, listener boundary, offline tests, tooling. **No live RTS, MCP, or LLM.** |
 | **M1** | Real local Streamable HTTP lifecycle MCP (`TRUTH_EXPIRY_LIFECYCLE_MCP_URL`); synthetic Jira-like records in `lifecycle_mcp/data/lifecycle_records.json`. RTS and LLM remain fake. |
-| **M2** | Live public-channel RTS via `assistant.search.context` (one call per request); fake extraction; real lifecycle MCP when configured. See [docs/MILESTONE_2.md](docs/MILESTONE_2.md). |
-| **M3** | OpenAI-backed live claim extraction via `TRUTH_EXPIRY_CLAIM_EXTRACTOR=live`; domain claim-schema catalog; evidence-ID grounding. See [docs/MILESTONE_3.md](docs/MILESTONE_3.md). |
-| **M4** | Operational hardening: split config validation, health/readiness probes, bearer MCP auth, graceful shutdown, structured logging, metrics, containers. See [docs/MILESTONE_4.md](docs/MILESTONE_4.md). |
-| **M5** | Hackathon demo proof and submission assets (preflight, acceptance matrix, architecture source, technical proof). See [docs/MILESTONE_5.md](docs/MILESTONE_5.md). |
+| **M2** | Live public-channel RTS via `assistant.search.context` (one call per request); fake extraction; real lifecycle MCP when configured. |
+| **M3** | OpenAI-backed live claim extraction via `TRUTH_EXPIRY_CLAIM_EXTRACTOR=live`; domain claim-schema catalog; evidence-ID grounding. |
+| **M4** | Operational hardening: split config validation, health/readiness probes, bearer MCP auth, graceful shutdown, structured logging, metrics, containers. |
+| **M5** | Demo preflight tooling, architecture source, and operational polish. |
 
-Do not implement later-milestone integrations unless explicitly requested. See [docs/MILESTONE_1.md](docs/MILESTONE_1.md), [docs/MILESTONE_2.md](docs/MILESTONE_2.md), [docs/MILESTONE_3.md](docs/MILESTONE_3.md), [docs/MILESTONE_4.md](docs/MILESTONE_4.md), and [docs/MILESTONE_5.md](docs/MILESTONE_5.md).
+Do not implement later-milestone integrations unless explicitly requested.
 
 ## MVP constraints (public channels)
 
@@ -62,7 +62,7 @@ agent/                # Pydantic AI extraction agent factory (used by adapters/l
 app.py                # Socket Mode entrypoint; --check for structural config validation (M4)
 ```
 
-**M4 operations:** Worker exposes `/healthz` and `/readyz` on `TRUTH_EXPIRY_HEALTH_PORT` (default `8080`). When `TRUTH_EXPIRY_METRICS_ENABLED=1`, Prometheus text metrics are served on `TRUTH_EXPIRY_METRICS_PORT` (default `9090`) at `/metrics`. Lifecycle MCP health binds to `TRUTH_EXPIRY_LIFECYCLE_MCP_HEALTH_PORT` (default `8001`) and is **unauthenticated** — private network only. Temporary MCP outage keeps the worker alive with `/readyz` 503; a background monitor restores readiness when MCP recovers. Prefer explicit `TRUTH_EXPIRY_LIFECYCLE_MCP_HEALTH_URL` in production. See [docs/runbooks/deployment.md](docs/runbooks/deployment.md).
+**M4 operations:** Worker exposes `/healthz` and `/readyz` on `TRUTH_EXPIRY_HEALTH_PORT` (default `8080`). When `TRUTH_EXPIRY_METRICS_ENABLED=1`, Prometheus text metrics are served on `TRUTH_EXPIRY_METRICS_PORT` (default `9090`) at `/metrics`. Lifecycle MCP health binds to `TRUTH_EXPIRY_LIFECYCLE_MCP_HEALTH_PORT` (default `8001`) and is **unauthenticated** — private network only. Temporary MCP outage keeps the worker alive with `/readyz` 503; a background monitor restores readiness when MCP recovers. Prefer explicit `TRUTH_EXPIRY_LIFECYCLE_MCP_HEALTH_URL` in production. See [docs/runbooks/README.md](docs/runbooks/README.md).
 
 **Listeners must not contain business logic.** They parse Slack events, build `TruthExpiryRequest`, call the injected `TruthExpiryPipeline`, and render the response.
 
@@ -276,8 +276,5 @@ Milestone 0 uses `app.py` (Socket Mode) only. OAuth HTTP distribution (`app_oaut
 
 - [`REVIEW.md`](REVIEW.md) — pre-merge review checklist
 - [`README.md`](README.md) — user-facing overview
-- [`docs/MILESTONE_1.md`](docs/MILESTONE_1.md) — M1 lifecycle MCP architecture and verification
-- [`docs/MILESTONE_2.md`](docs/MILESTONE_2.md) — M2 live Slack RTS architecture and manual acceptance
-- [`docs/MILESTONE_3.md`](docs/MILESTONE_3.md) — M3 live claim extraction architecture and verification
-- [`docs/MILESTONE_4.md`](docs/MILESTONE_4.md) — M4 operational hardening, probes, containers
-- [`docs/SCAFFOLD_INSPECTION.md`](docs/SCAFFOLD_INSPECTION.md) — upstream scaffold inventory
+- [`docs/README.md`](docs/README.md) — documentation index
+- [`docs/runbooks/README.md`](docs/runbooks/README.md) — deployment and operations

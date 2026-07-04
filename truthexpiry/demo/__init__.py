@@ -1,1 +1,1 @@
-"""Demo and submission support utilities (M5)."""
+"""Demo readiness utilities."""
