@@ -41,6 +41,16 @@ def _start_server(*, port: int, health_port: int, token: str) -> subprocess.Pope
     )
 
 
+def _port_accepts_connections(host: str, port: int, *, timeout: float = 0.5) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(timeout)
+        try:
+            sock.connect((host, port))
+        except (ConnectionRefusedError, TimeoutError, OSError):
+            return False
+        return True
+
+
 async def _wait_for_health(health_port: int) -> None:
     deadline = time.monotonic() + _READINESS_TIMEOUT_SECONDS
     while time.monotonic() < deadline:
@@ -56,6 +66,37 @@ async def _wait_for_health(health_port: int) -> None:
             pass
         await asyncio.sleep(0.2)
     raise TimeoutError("MCP health endpoint did not become ready")
+
+
+async def _wait_for_mcp_server(
+    host: str,
+    mcp_port: int,
+    health_port: int,
+) -> None:
+    """Wait until health /readyz is 200 and the MCP HTTP port accepts TCP."""
+    deadline = time.monotonic() + _READINESS_TIMEOUT_SECONDS
+    backoff = 0.05
+    health_ready = False
+    while time.monotonic() < deadline:
+        if not health_ready:
+            try:
+                async with httpx.AsyncClient() as client:
+                    response = await client.get(
+                        f"http://{host}:{health_port}/readyz",
+                        timeout=1.0,
+                    )
+                    if response.status_code == 200:
+                        health_ready = True
+            except httpx.HTTPError:
+                pass
+        if health_ready and _port_accepts_connections(host, mcp_port):
+            return
+        await asyncio.sleep(backoff)
+        backoff = min(backoff * 1.5, 1.0)
+    raise TimeoutError(
+        f"MCP server on {host}:{mcp_port} did not accept connections "
+        f"(health port {health_port})"
+    )
 
 
 async def _initialize_with_client(url: str, client: httpx.AsyncClient) -> None:
@@ -93,7 +134,7 @@ def test_mcp_transport_rejects_missing_authorization():
     proc = _start_server(port=port, health_port=health_port, token=token)
     url = f"http://127.0.0.1:{port}/mcp"
     try:
-        asyncio.run(_wait_for_health(health_port))
+        asyncio.run(_wait_for_mcp_server("127.0.0.1", port, health_port))
         client = build_mcp_http_client(auth_token=None, timeout_seconds=5.0)
 
         async def _attempt() -> None:
@@ -125,7 +166,7 @@ def test_mcp_transport_rejects_invalid_authorization(authorization: str):
     proc = _start_server(port=port, health_port=health_port, token=token)
     url = f"http://127.0.0.1:{port}/mcp"
     try:
-        asyncio.run(_wait_for_health(health_port))
+        asyncio.run(_wait_for_mcp_server("127.0.0.1", port, health_port))
         client = build_mcp_http_client(auth_token=None, timeout_seconds=5.0)
         client.headers["Authorization"] = authorization
 
@@ -151,7 +192,7 @@ def test_mcp_transport_accepts_correct_bearer_token():
     proc = _start_server(port=port, health_port=health_port, token=token)
     url = f"http://127.0.0.1:{port}/mcp"
     try:
-        asyncio.run(_wait_for_health(health_port))
+        asyncio.run(_wait_for_mcp_server("127.0.0.1", port, health_port))
 
         async def _call() -> None:
             client = build_mcp_http_client(auth_token=token, timeout_seconds=5.0)
