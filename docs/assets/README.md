@@ -11,10 +11,10 @@ npx -y @mermaid-js/mermaid-cli `
   -o docs/assets/truthexpiry-architecture.svg `
   -b transparent
 
-# 16:9 PNG for slides
+# 16:9 PNG (README / Devpost)
 npx -y @mermaid-js/mermaid-cli `
   -i docs/architecture/truthexpiry-architecture.mmd `
-  -o docs/assets/truthexpiry-architecture-16x9.png `
+  -o docs/assets/architecture.png `
   -b white `
   -w 1920 `
   -H 1080

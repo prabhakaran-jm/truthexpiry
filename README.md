@@ -1,12 +1,42 @@
 # TruthExpiry
 
+<div align="center">
+
 **Similarity is not validity.**
+
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Tests](https://github.com/prabhakaran-jm/truthexpiry/actions/workflows/tests.yml/badge.svg)](https://github.com/prabhakaran-jm/truthexpiry/actions/workflows/tests.yml)
+[![Ruff](https://github.com/prabhakaran-jm/truthexpiry/actions/workflows/ruff.yml/badge.svg)](https://github.com/prabhakaran-jm/truthexpiry/actions/workflows/ruff.yml)
+[![Security](https://github.com/prabhakaran-jm/truthexpiry/actions/workflows/security.yml/badge.svg)](https://github.com/prabhakaran-jm/truthexpiry/actions/workflows/security.yml)
+[![Containers](https://github.com/prabhakaran-jm/truthexpiry/actions/workflows/containers.yml/badge.svg)](https://github.com/prabhakaran-jm/truthexpiry/actions/workflows/containers.yml)
+
+[![Slack Bolt](https://img.shields.io/badge/Slack-Bolt%20%2B%20RTS-4A154B?logo=slack&logoColor=white)](manifest.json)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](Dockerfile)
+
+[Demo video](https://youtu.be/C2bAQIO4Occ) · [Docs](docs/README.md) · [Render deploy](docs/runbooks/README.md#render-github) · [Architecture](docs/assets/architecture.png)
+
+</div>
+
+---
 
 TruthExpiry searches public Slack evidence, extracts a concrete claim, checks it against lifecycle records, and deterministically tells users whether it is **current**, **superseded**, **conflicting**, or **unverified**.
 
+## Contents
+
+- [Example outcomes](#what-you-get-in-practice)
+- [Architecture](#architecture)
+- [Lifecycle evidence (MCP or GitHub)](#real-evidence-sources--same-pipeline)
+- [How it works](#how-it-works)
+- [Quick start](#quick-start)
+- [Docker](#docker)
+- [Operations](#health-and-operations)
+- [Tests](#tests-and-verification)
+- [Documentation](#documentation)
+
 ## Demo video
 
-[YouTube walkthrough](https://youtu.be/C2bAQIO4Occ) · Architecture source: [`docs/architecture/truthexpiry-architecture.mmd`](docs/architecture/truthexpiry-architecture.mmd) · Export: [`docs/assets/README.md`](docs/assets/README.md)
+[YouTube walkthrough](https://youtu.be/C2bAQIO4Occ) · Export diagram: [`docs/assets/README.md`](docs/assets/README.md)
 
 Judges or testers with sandbox access: open **TruthExpiry** in `#truthexpiry-demo` and ask explicit claims (report export, API rate limit, refund policy, and more). Run `scripts/seed_demo_workspace.py` if evidence messages are missing.
 
@@ -24,35 +54,15 @@ Synthetic demo scenarios from the repository lifecycle dataset:
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph probabilistic["Probabilistic extraction"]
-    llm["OpenAI structured extraction<br/>zero or one claim"]
-  end
-
-  subgraph deterministic["Deterministic validation"]
-    ground["Query grounding and schema validation"]
-    evidence["Lifecycle evidence port"]
-    label["Validity labeler"]
-  end
-
-  slack["Public Slack evidence<br/>assistant.search.context"] --> llm
-  llm --> ground
-  ground --> evidence
-  mcp["Lifecycle MCP<br/>default"] --> evidence
-  github["GitHub Issues<br/>te:* labels"] --> evidence
-  evidence --> label
-  label --> reply["Slack response"]
-
-  classDef probabilistic fill:#fff3cd,stroke:#856404
-  classDef deterministic fill:#d1ecf1,stroke:#0c5460
-  class llm probabilistic
-  class ground,evidence,label deterministic
-```
+<p align="center">
+  <a href="docs/assets/architecture.png">
+    <img src="docs/assets/architecture.png" alt="TruthExpiry architecture: Slack RTS, OpenAI extraction, deterministic validation, lifecycle MCP or GitHub Issues" width="900" />
+  </a>
+</p>
 
 **Authority boundary:** the model proposes structure only. Deterministic code grounds the claim, fetches lifecycle evidence, and assigns **CURRENT**, **SUPERSEDED**, **CONFLICTING**, or **UNVERIFIED**. The model never assigns validity.
 
-Full diagram source: [`docs/architecture/truthexpiry-architecture.mmd`](docs/architecture/truthexpiry-architecture.mmd)
+Source: [`docs/architecture/truthexpiry-architecture.mmd`](docs/architecture/truthexpiry-architecture.mmd) · SVG: [`docs/assets/truthexpiry-architecture.svg`](docs/assets/truthexpiry-architecture.svg)
 
 ## Real evidence sources — same pipeline
 
@@ -157,7 +167,7 @@ python scripts/demo_preflight.py --profile backup-b
 | `backup-a` | Live Slack/RTS/MCP with **fake** extractor — must be disclosed if used |
 | `backup-b` | Local repository, dataset, and structural checks only |
 
-`READY TO RECORD` means **configuration and infrastructure readiness** — not proof that a live Slack query succeeded.
+`READY TO RECORD` from preflight means **configuration and infrastructure readiness** — not proof that a live Slack query succeeded.
 
 ## Quick start
 
