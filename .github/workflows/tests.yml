@@ -15,7 +15,7 @@ jobs:
       - name: Verify canonical lifecycle dataset is tracked
         run: git ls-files --error-unmatch lifecycle_mcp/data/lifecycle_records.json
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Install dependencies
